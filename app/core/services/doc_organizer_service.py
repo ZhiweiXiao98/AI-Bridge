@@ -1,7 +1,10 @@
 import os
 import hashlib
+import html
+import re
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from app.core.app_constants import PROJECT_ROOT as APP_PROJECT_ROOT
 from app.core.logging import get_logger
@@ -31,6 +34,23 @@ class DocOrganizerService:
 
         out_dir = output_dir or self._output_dir
         out_dir.mkdir(parents=True, exist_ok=True)
+        # HTML 与源 Markdown 不在同一目录，保留源文件链接的实际目标。
+        def resolve_link(match):
+            href = html.unescape(match.group(1))
+            parts = urlsplit(href)
+            if parts.scheme or parts.netloc or not parts.path or parts.path.startswith("/"):
+                return match.group(0)
+            target = input_path.resolve().parent / unquote(parts.path)
+            try:
+                relative = os.path.relpath(target, out_dir.resolve()).replace("\\", "/")
+                base = urlsplit(quote(relative, safe="/"))
+            except ValueError:
+                # Windows 跨盘导出无法使用相对路径。
+                base = urlsplit(target.resolve().as_uri())
+            href = urlunsplit((base.scheme, base.netloc, base.path, parts.query, parts.fragment))
+            return f'href="{html.escape(href, quote=True)}"'
+
+        html_content = re.sub(r'href="([^"]*)"', resolve_link, html_content)
         output_path = out_dir / (input_path.stem + ".html")
         output_path.write_text(html_content, encoding="utf-8")
 
@@ -75,7 +95,7 @@ class DocOrganizerService:
         return results
 
     def generate_index(self) -> Optional[Path]:
-        html_files = sorted(self._output_dir.glob("*.html"))
+        html_files = sorted(p for p in self._output_dir.glob("*.html") if p.name != "index.html")
         if not html_files:
             return None
 

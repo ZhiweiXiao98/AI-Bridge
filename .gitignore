@@ -78,3 +78,15 @@ htmlcov/
 
 # === Docker ===
 _docker_env/
+
+# === 工作台本地状态及文档生成物 ===
+/app_state.json
+/ignored_blocks.json
+/launcher_settings.json
+/projects.json
+/experimental/conversations/
+/docs/导出HTML/
+/docs/PROJECT_STRUCTURE_DUMP.md
+/PROJECT_STRUCTURE_DUMP.json
+/AI_JOURNAL.md
+/docs/归档/
