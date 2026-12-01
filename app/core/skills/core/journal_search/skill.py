@@ -125,14 +125,16 @@ class JournalSearchSkill(BaseSkill):
     def _journal_files(self, source: str) -> list[tuple[str, Path]]:
         root = Path(APP_ROOT)
         current = root / "AI_JOURNAL.md"
-        archive = root / "docs" / "归档" / "AI行驶记录完整归档_2026-06-20.md"
+        archive_dir = root / "docs" / "归档"
 
         files: list[tuple[str, Path]] = []
         if source in ("current", "all"):
             files.append(("current", current))
         if source in ("archive", "all"):
-            files.append(("archive", archive))
-        return [(label, path) for label, path in files if path.exists()]
+            # 日期归档自动接入查询；标题索引不匹配此模式，避免重复命中。
+            archives = sorted(archive_dir.glob("AI行驶记录完整归档_*.md"), reverse=True)
+            files.extend(("archive", path) for path in archives)
+        return [(label, path) for label, path in files if path.is_file()]
 
     def _read_lines(self, path: Path) -> list[str]:
         return path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
@@ -152,10 +154,11 @@ class JournalSearchSkill(BaseSkill):
         rows = ["# AI_JOURNAL 统计", ""]
         total_bytes = 0
         total_headings = 0
+        all_headings = self._headings(source)
         for label, path in self._journal_files(source):
             size = path.stat().st_size
             lines = len(self._read_lines(path))
-            headings = [h for h in self._headings(label) if h.source == label]
+            headings = [h for h in all_headings if h.path == path]
             total_bytes += size
             total_headings += len(headings)
             rows.append(f"- `{label}` `{self._rel(path)}`: {size:,} bytes, {lines:,} lines, {len(headings)} headings")
